@@ -143,6 +143,16 @@ function fileDisplay(filePath,op){
     });
 }
 
-const [node, path0, ...argv] = process.argv;
-var op = argv[0]
-fileDisplay(FILEPATH,op);
+if (require.main === module) {
+	const [node, path0, ...argv] = process.argv;
+	var op = argv[0]
+	fileDisplay(FILEPATH,op);
+}
+
+module.exports = {
+	getFullFileNameNoSuffix,
+	getFileMD5,
+	xxteaDecode,
+	xxteaEncode,
+	fileDisplay,
+}

@@ -78,4 +78,11 @@ function fileDisplay(filePath){
 
 
 //调用文件遍历方法
-fileDisplay(FILEPATH);
+if (require.main === module) {
+    fileDisplay(FILEPATH);
+}
+
+module.exports = {
+    xxteaDecode,
+    fileDisplay,
+}
