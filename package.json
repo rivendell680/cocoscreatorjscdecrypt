@@ -1,0 +1,15 @@
+{
+  "name": "cocoscreatorjscdecrypt",
+  "version": "1.0.0",
+  "description": "Decrypt/encrypt CocosCreator .jsc files (XXTEA).",
+  "license": "MIT",
+  "scripts": {
+    "decode": "node crack.js d",
+    "encode": "node crack.js e"
+  },
+  "dependencies": {
+    "md5-file": "^5.0.0",
+    "pako": "^2.1.0",
+    "xxtea-node": "^1.1.5"
+  }
+}

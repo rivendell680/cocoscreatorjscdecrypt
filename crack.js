@@ -17,7 +17,11 @@ var pako = require("pako")
 var xxtea = require("xxtea-node");
 
 var FILEPATH = path.resolve('./../cn.isir.jz2/');
-var KEY = "18237418234-f3a3-4b"  //cocoscreator 的 工程加密key
+var KEY = process.env.COCOS_KEY || ""  //cocoscreator 的 工程加密key，通过环境变量 COCOS_KEY 设置
+if (!KEY) {
+	console.error("请设置环境变量 COCOS_KEY 为 cocoscreator 工程加密key，例如: COCOS_KEY=your-key node crack.js d")
+	process.exit(1)
+}
 var UNZIP = true              //是否启用压缩
 
 //不带后缀的全路径名
