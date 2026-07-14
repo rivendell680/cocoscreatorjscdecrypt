@@ -7,10 +7,6 @@ ter/jsb-builtin.
 js......main.js.
 */
 
-const md5File = require('md5-file')
- 
-
-
 var fs = require("fs");
 var path = require("path")
 var pako = require("pako")
@@ -26,123 +22,156 @@ function getFullFileNameNoSuffix(fullFileName){
 	return fullFileNameNoSuffix
 }
 
-function getFileMD5(filename){
-	const hash = md5File.sync(filename)
-	console.log(`The MD5 sum of ${filename} is: ${hash}`)
-	return hash;
+function errorMessage(error){
+	return error instanceof Error ? error.message : String(error)
 }
+
 function xxteaDecode(filename){
-		var data;
+	var data;
+	try{
+		data = fs.readFileSync(filename)
+	}catch(error){
+		throw new Error("读取文件失败 " + filename + ": " + errorMessage(error))
+	}
+
+	var res;
+	try{
+		res = xxtea.decrypt(data,xxtea.toBytes(KEY))
+	}catch(error){
+		throw new Error("解密失败 " + filename + ": " + errorMessage(error))
+	}
+	if(res == null){
+		throw new Error("解密失败 " + filename + ": xxtea.decrypt 返回空结果")
+	}
+
+	if(UNZIP) {
+		console.log("开始解压", filename)
 		try{
-			data =  fs.readFileSync(filename)
+			res = pako.ungzip(res)
 		}catch(error){
-			console.log("读取文件失败",filename);
-            return
+			throw new Error("解压失败 " + filename + ": " + errorMessage(error))
 		}
-        var res = xxtea.decrypt(data,xxtea.toBytes(KEY))
-        if(res == null){
-            console.log("解密失败")
-            return
-        }
+	}
+	var newName = getFullFileNameNoSuffix(filename) + ".js"
 
-        if(UNZIP) {
-            console.log("开始解压", filename)
-            res = pako.ungzip(res)
-        }
-        var newName = getFullFileNameNoSuffix(filename) + ".js"
-
-		try{
-			fs.writeFileSync(newName,res)
-		}
-		catch(error){
-            console.log(newName,"写入出错")
-            return
-        }
-		console.log("写入完毕:",newName)
-    
+	try{
+		fs.writeFileSync(newName,res)
+	}catch(error){
+		throw new Error("写入出错 " + newName + ": " + errorMessage(error))
+	}
+	console.log("写入完毕:",newName)
 }
 
 function xxteaEncode(filename){
-		var data;
+	var data;
+	try{
+		data = fs.readFileSync(filename)
+	}catch(error){
+		throw new Error("读取文件失败 " + filename + ": " + errorMessage(error))
+	}
+
+	var res;
+	if(UNZIP) {
+		console.log("开始压缩", filename)
 		try{
-			data =  fs.readFileSync(filename)
+			res = pako.gzip(data,{ level:6})//不同等级压缩前后大小都和之前的不一样
 		}catch(error){
-			console.log("读取文件失败",filename);
-            return
+			throw new Error("压缩失败 " + filename + ": " + errorMessage(error))
 		}
-        var res;
-        if(UNZIP) {
-            console.log("开始压缩", filename)
-            res = pako.gzip(data,{ level:6})//不同等级压缩前后大小都和之前的不一样
-        }else{
-			res = data
-		}
-        res = xxtea.encrypt(res,xxtea.toBytes(KEY))
-        if(res == null){
-            console.log("加密失败")
-            return
-        }
-        var newName = getFullFileNameNoSuffix(filename) + ".jsc"
-        try{
-			fs.writeFileSync(newName,res)
-		}
-		catch(error){
-            console.log(newName,"写入出错")
-            return
-        }
-		console.log("写入完毕:",newName)
-		//getFileMD5(newName){
+	}else{
+		res = data
+	}
+
+	try{
+		res = xxtea.encrypt(res,xxtea.toBytes(KEY))
+	}catch(error){
+		throw new Error("加密失败 " + filename + ": " + errorMessage(error))
+	}
+	if(res == null){
+		throw new Error("加密失败 " + filename + ": xxtea.encrypt 返回空结果")
+	}
+
+	var newName = getFullFileNameNoSuffix(filename) + ".jsc"
+	try{
+		fs.writeFileSync(newName,res)
+	}catch(error){
+		throw new Error("写入出错 " + newName + ": " + errorMessage(error))
+	}
+	console.log("写入完毕:",newName)
 }
 
 //文件遍历方法
-function fileDisplay(filePath,op){
-    //根据文件路径读取文件，返回文件列表
-    fs.readdir(filePath,function(err,files){
-        if(err){
-            console.warn(err)
-        }else{
-            //遍历读取到的文件列表
-            files.forEach(function(filename){
-                //获取当前文件的绝对路径
-                var filedir = path.join(filePath, filename);
-                //根据文件路径获取文件信息，返回一个fs.Stats对象
-                fs.stat(filedir,function(eror, stats){
-                    if(eror){
-                        console.warn('获取文件stats失败');
-                    }else{
-                        var isFile = stats.isFile();//是文件
-                        var isDir = stats.isDirectory();//是文件夹
-                        if(isFile){
-							var suffix = path.extname(filedir);
-							if (suffix == ".jsc" || suffix == ".js" ){
-								if (op=="d" && suffix == ".jsc" ){
-									console.log(filedir,"解密");
-									xxteaDecode(filedir)
-									fs.unlinkSync(filedir)
-								}
-								else if(op=="e" && suffix == ".js"){
-									console.log(filedir,"加密");
-									xxteaEncode(filedir)
-									fs.unlinkSync(filedir)
-								}
-								else{
-									console.log("invalid",filedir)
-								}
-								
-							}
-　　　　　　　　　　　　　　
-                        }
-                        if(isDir){
-							//console.log("进入目录:",filedir)
-                            fileDisplay(filedir,op);//递归，如果是文件夹，就继续遍历该文件夹下面的文件
-                        }
-                    }
-                })
-            });
-        }
-    });
+function fileDisplay(filePath,op,failures){
+	var files;
+	try{
+		files = fs.readdirSync(filePath)
+	}catch(error){
+		failures.push(new Error("读取目录失败 " + filePath + ": " + errorMessage(error)))
+		return
+	}
+
+	files.forEach(function(filename){
+		var filedir = path.join(filePath, filename);
+		var stats;
+		try{
+			stats = fs.statSync(filedir)
+		}catch(error){
+			failures.push(new Error("获取文件stats失败 " + filedir + ": " + errorMessage(error)))
+			return
+		}
+
+		if(stats.isDirectory()){
+			fileDisplay(filedir,op,failures)
+			return
+		}
+		if(!stats.isFile()){
+			return
+		}
+
+		var suffix = path.extname(filedir);
+		var shouldDecode = op == "d" && suffix == ".jsc";
+		var shouldEncode = op == "e" && suffix == ".js";
+		if(!shouldDecode && !shouldEncode){
+			return
+		}
+
+		try{
+			console.log(filedir,shouldDecode ? "解密" : "加密");
+			if(shouldDecode){
+				xxteaDecode(filedir)
+			}else{
+				xxteaEncode(filedir)
+			}
+			try{
+				fs.unlinkSync(filedir)
+			}catch(error){
+				throw new Error("删除原文件失败 " + filedir + ": " + errorMessage(error))
+			}
+		}catch(error){
+			failures.push(error instanceof Error ? error : new Error(errorMessage(error)))
+		}
+	});
 }
 
-const [node, path0, ...argv] = process.argv;
-var op = argv[0]
-fileDisplay(FILEPATH,op);
+function main(){
+	var op = process.argv[2]
+	if(op != "d" && op != "e"){
+		throw new Error("无效操作: 请使用 d 解密或 e 加密")
+	}
+
+	var failures = []
+	fileDisplay(FILEPATH,op,failures);
+	if(failures.length > 0){
+		failures.forEach(function(error){
+			console.error(error.message)
+		})
+		throw new Error("处理失败，共有 " + failures.length + " 个错误")
+	}
+}
+
+try{
+	main()
+}catch(error){
+	console.error(errorMessage(error))
+	process.exitCode = 1
+}
